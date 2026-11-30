@@ -1,0 +1,3 @@
+- [ ] Build SOLIDA's single-page construction showcase with generated architecture photography and the requested dark editorial design.
+- [ ] Add the scroll story, service carousel and drawers, quote request flow, contact section, and mobile navigation.
+- [ ] Test story progress rules and verify desktop/mobile interactions, diagnostics, and the final page.
