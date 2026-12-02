@@ -39,3 +39,6 @@ dist-ssr/
 # Wrangler / Cloudflare
 .wrangler/
 .dev.vars
+
+# Raw source video clips
+raw-clips/

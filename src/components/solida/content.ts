@@ -21,35 +21,35 @@ export const STORY_STAGES: StoryStage[] = [
     key: "foundations",
     label: "Foundations",
     start: 0,
-    end: 0.2,
-    headline: "Every home starts from the ground up",
+    end: 0.12,
+    headline: "Architecture Built to Outlast.",
     image: foundationImage,
     alt: "A new villa foundation laid beside the Mediterranean coast",
   },
   {
     key: "structure",
     label: "Structure",
-    start: 0.2,
-    end: 0.4,
-    headline: "Brick by brick, floor by floor",
+    start: 0.12,
+    end: 0.34,
+    headline: "Brick by Brick, Floor by Floor",
     image: structureImage,
     alt: "The concrete and limestone structure of a villa taking shape",
   },
   {
     key: "roof-finish",
-    label: "Roof & finish",
-    start: 0.4,
-    end: 0.6,
-    headline: "Built to the last detail",
+    label: "Roof & Finish",
+    start: 0.34,
+    end: 0.54,
+    headline: "Built to the Last Detail",
     image: facadeImage,
     alt: "A finished limestone villa with expansive glass doors",
   },
   {
-    key: "interiors",
-    label: "Interiors",
-    start: 0.6,
+    key: "lighting-landscape",
+    label: "Lighting & Landscape",
+    start: 0.54,
     end: 0.82,
-    headline: "Step inside your next chapter",
+    headline: "Designed for the Golden Hour",
     image: interiorImage,
     alt: "Sunlight filling a quiet, finished villa interior",
   },
@@ -58,7 +58,7 @@ export const STORY_STAGES: StoryStage[] = [
     label: "Handover",
     start: 0.82,
     end: 1,
-    headline: "Welcome home",
+    headline: "Welcome Home",
     image: handoverImage,
     alt: "A completed villa glowing at twilight beside its reflecting pool",
   },
@@ -70,60 +70,62 @@ export const SERVICES = [
     name: "New Homes",
     image: facadeImage,
     alt: "Limestone exterior of a newly built modern home",
-    summary: "A home shaped around your site, your rituals, and the way you want to live.",
+    summary: "Private residences shaped around topography, daylight, and daily use.",
     detail:
-      "From first groundworks to final handover, one experienced team coordinates every decision, trade, and finish. The result is a considered home built to feel inevitable in its setting.",
+      "From excavation through handover, one site team directs structural engineering, stonework, and interior fit-out on a single fixed schedule.",
   },
   {
     id: "renovation",
     name: "Renovation",
     image: interiorImage,
     alt: "A renovated home opening onto a sunlit garden",
-    summary: "A fresh point of view for the place you already call home.",
+    summary: "Measured alterations for existing stone and concrete homes.",
     detail:
-      "We work with what is worth keeping and make room for what comes next. Careful sequencing, clear communication, and sensitive material choices keep the character of a home intact while improving how it works.",
+      "We retain sound structure, open closed floorplans to daylight, and renew building systems without erasing the character of the house.",
   },
   {
     id: "structural-restoration",
     name: "Structural Restoration",
     image: structureImage,
     alt: "Stone and concrete structure restored with precise detailing",
-    summary: "Quietly exact work that gives enduring structures a longer life.",
+    summary: "Structural repair and masonry conservation for older buildings.",
     detail:
-      "Our restoration team brings structural care and finish craft together. We assess existing fabric, strengthen where needed, and resolve new work so that old and new belong to the same whole.",
+      "Our engineers assess load-bearing fabric, reinforce foundations and slabs, and match existing limestone and timber detailing.",
   },
   {
     id: "turnkey-interiors",
     name: "Turnkey Interiors",
     image: interiorImage,
     alt: "Warm minimal interior with a limestone floor and large windows",
-    summary: "Every surface, fitting, and room resolved as one complete vision.",
+    summary: "Architectural finishes, lighting, and millwork delivered ready to inhabit.",
     detail:
-      "We coordinate design, procurement, joinery, lighting, and installation through one accountable team. Every room is finished, tested, and ready to be lived in before we hand over the keys.",
+      "Stone floors, lime plaster, custom cabinetry, and lighting circuits are procured, installed, and tested by one accountable team.",
   },
   {
     id: "kitchens-joinery",
     name: "Kitchens & Joinery",
     image: kitchenImage,
     alt: "A custom oak kitchen with a sculpted limestone island",
-    summary: "Purpose-made details that reward a closer look and daily use.",
+    summary: "Workshop-built cabinetry and stonework proportioned to the room.",
     detail:
-      "From a single considered kitchen to a whole-home joinery package, we bring material, proportion, and function together. Our workshop-led approach keeps the detailing precise from drawing through installation.",
+      "From monolithic limestone islands to full-house oak panelling, our workshop fabricates and installs every timber and metal element.",
   },
   {
     id: "pools-gardens",
     name: "Pools & Gardens",
     image: gardenImage,
     alt: "A reflecting pool and stone terrace set among olive trees",
-    summary: "Outdoor rooms designed to belong to the architecture around them.",
+    summary: "Terraces, retaining walls, and pools engineered into the slope.",
     detail:
-      "Pools, terraces, planting, lighting, and boundary walls are coordinated with the house from the outset. The result is an outdoor setting that feels settled, useful, and connected to its landscape.",
+      "Dry-stone walls, native planting, drainage, and outdoor lighting are built alongside the main house as one unified site.",
   },
 ] as const;
 
+export const CONSULTATION_PROJECT_TYPES = SERVICES.map((service) => service.name);
+
 export const KPI_ITEMS = [
   { target: 340, suffix: "+", label: "Completed residences" },
-  { target: 35, suffix: "", label: "Years of craft" },
+  { target: 35, suffix: "", label: "Years of practice" },
   { target: 98, suffix: "%", label: "On-time handover" },
 ] as const;
 
@@ -131,8 +133,10 @@ export const BUILD_DURATION_DAYS = 310;
 
 export const CONTACT = {
   email: "studio@solida-build.com",
-  phone: "+39 02 8941 2200",
-  location: "Milan & Lake Como, Italy",
+  phone: "+30 210 000 0000",
+  location: "Paros & Lake Como",
+  coordinates: "37.08° N, 25.15° E",
+  hours: "Mon – Fri, 09:00 – 18:30 CET",
 } as const;
 
 export function clampProgress(progress: number): number {
@@ -150,7 +154,7 @@ export function getStoryStage(progress: number): StoryStage {
       label: "Foundations",
       start: 0,
       end: 1,
-      headline: "Every home starts from the ground up",
+      headline: "Architecture Built to Outlast.",
       image: foundationImage,
       alt: "A new villa foundation laid beside the Mediterranean coast",
     }
@@ -159,11 +163,7 @@ export function getStoryStage(progress: number): StoryStage {
 
 export function getStoryHeadline(progress: number): string {
   const clampedProgress = clampProgress(progress);
-  const stage = getStoryStage(clampedProgress);
-  if (stage.key === "interiors" && clampedProgress >= 0.71) {
-    return "Spaces made for the light";
-  }
-  return stage.headline;
+  return getStoryStage(clampedProgress).headline;
 }
 
 export function getBuildDay(progress: number): number {

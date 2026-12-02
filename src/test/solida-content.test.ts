@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   BUILD_DURATION_DAYS,
   getBuildDay,
+  getStoryHeadline,
   getStoryStage,
   KPI_ITEMS,
   SERVICES,
@@ -10,19 +11,27 @@ import {
 
 describe("SOLIDA construction story", () => {
   it("starts with Foundations at 0%", () => {
-    expect(getStoryStage(0).label).toBe("Foundations");
+    const stage = getStoryStage(0);
+    expect(stage.label).toBe("Foundations");
+    expect(stage.headline).toBe("Architecture Built to Outlast.");
   });
 
-  it("moves into Structure at exactly 20%", () => {
-    expect(getStoryStage(0.2).label).toBe("Structure");
+  it("moves into Structure at exactly 12%", () => {
+    expect(getStoryStage(0.119).label).toBe("Foundations");
+    expect(getStoryStage(0.12).label).toBe("Structure");
   });
 
-  it("moves into Roof & finish at exactly 40%", () => {
-    expect(getStoryStage(0.4).label).toBe("Roof & finish");
+  it("moves into Roof & Finish at exactly 34%", () => {
+    expect(getStoryStage(0.339).label).toBe("Structure");
+    expect(getStoryStage(0.34).label).toBe("Roof & Finish");
   });
 
-  it("moves into Interiors at exactly 60%", () => {
-    expect(getStoryStage(0.6).label).toBe("Interiors");
+  it("moves into Lighting & Landscape at exactly 54%", () => {
+    expect(getStoryStage(0.539).label).toBe("Roof & Finish");
+    const stage = getStoryStage(0.54);
+    expect(stage.label).toBe("Lighting & Landscape");
+    expect(stage.headline).toBe("Designed for the Golden Hour");
+    expect(getStoryHeadline(0.75)).toBe("Designed for the Golden Hour");
   });
 
   it("moves into Handover at exactly 82%", () => {

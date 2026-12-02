@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent, type RefObject } from "react";
 import Lenis from "lenis";
 import {
   ArrowDownRight,
   ArrowLeft,
   ArrowRight,
+  ArrowUp,
   ArrowUpRight,
   Check,
   Menu,
@@ -17,15 +18,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Sheet,
   SheetClose,
@@ -34,9 +26,9 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { Textarea } from "@/components/ui/textarea";
 import {
   BUILD_DURATION_DAYS,
+  CONSULTATION_PROJECT_TYPES,
   CONTACT,
   getBuildDay,
   getStoryHeadline,
@@ -48,19 +40,15 @@ import {
 } from "./content";
 
 const NAV_ITEMS = [
-  { label: "The build", href: "#build" },
-  { label: "Services", href: "#services" },
+  { label: "Process", href: "#build" },
+  { label: "Capabilities", href: "#services" },
   { label: "Studio", href: "#studio" },
-  { label: "Contact", href: "#contact" },
 ] as const;
-
-const BUDGET_RANGES = ["Under $250k", "$250k–$500k", "$500k–$1m", "$1m+"] as const;
 
 interface QuoteFormValues {
   name: string;
   email: string;
   projectType: string;
-  budget: string;
   message: string;
 }
 
@@ -68,7 +56,6 @@ const EMPTY_QUOTE: QuoteFormValues = {
   name: "",
   email: "",
   projectType: "",
-  budget: "",
   message: "",
 };
 
@@ -81,7 +68,7 @@ function progressForStage(progress: number, stage: StoryStage, index: number): n
   return Math.min(fadeIn, fadeOut);
 }
 
-function SiteHeader({ onRequestQuote }: { onRequestQuote: () => void }) {
+function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
@@ -98,9 +85,9 @@ function SiteHeader({ onRequestQuote }: { onRequestQuote: () => void }) {
           ))}
         </nav>
         <div className="header-actions">
-          <Button className="quote-pill header-quote" onClick={onRequestQuote}>
-            Request a quote <ArrowUpRight aria-hidden="true" />
-          </Button>
+          <a className="header-inquire" href="#contact">
+            Inquire
+          </a>
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger asChild>
               <Button
@@ -122,15 +109,9 @@ function SiteHeader({ onRequestQuote }: { onRequestQuote: () => void }) {
                     <a href={item.href}>{item.label}</a>
                   </SheetClose>
                 ))}
-                <Button
-                  className="quote-pill mobile-quote"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onRequestQuote();
-                  }}
-                >
-                  Request a quote <ArrowUpRight aria-hidden="true" />
-                </Button>
+                <SheetClose asChild>
+                  <a href="#contact">Inquire</a>
+                </SheetClose>
               </nav>
               <p className="mobile-menu-note">Built here. Since 1989.</p>
             </SheetContent>
@@ -141,8 +122,47 @@ function SiteHeader({ onRequestQuote }: { onRequestQuote: () => void }) {
   );
 }
 
-function ConstructionStory({ onRequestQuote }: { onRequestQuote: () => void }) {
+function applyHandoverFrame(element: HTMLElement, handoverProgress: number) {
+  if (handoverProgress <= 0) {
+    element.style.width = "100%";
+    element.style.height = "100%";
+    element.style.left = "0";
+    element.style.top = "0";
+    element.style.borderRadius = "0px";
+    element.style.borderWidth = "0px";
+    return;
+  }
+
+  const isMobile = window.innerWidth < 768;
+  const isTablet = window.innerWidth >= 768 && window.innerWidth < 1024;
+  const targetWidthDelta = isMobile ? 10 : isTablet ? 53 : 51;
+  const targetHeightDelta = isMobile ? 64 : isTablet ? 40 : 34;
+  const targetLeft = 5;
+  const targetTop = isMobile ? 10 : isTablet ? 15 : 13;
+
+  element.style.width = `${100 - handoverProgress * targetWidthDelta}vw`;
+  element.style.height = `${100 - handoverProgress * targetHeightDelta}vh`;
+  element.style.left = `${handoverProgress * targetLeft}vw`;
+  element.style.top = `${handoverProgress * targetTop}vh`;
+  element.style.borderRadius = `${handoverProgress * 6}px`;
+  element.style.borderWidth = `${handoverProgress}px`;
+}
+
+function ConstructionStory({
+  onRequestQuote,
+  tickRef,
+  onVideoReady,
+}: {
+  onRequestQuote: () => void;
+  tickRef: RefObject<(() => void) | null>;
+  onVideoReady: () => void;
+}) {
   const sectionRef = useRef<HTMLElement | null>(null);
+  const videoStageRef = useRef<HTMLDivElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const videoReadyRef = useRef(false);
+  const displayedTimeRef = useRef(0);
+  const lastSeekedFrameRef = useRef(-1);
   const stageImageRefs = useRef<Array<HTMLDivElement | null>>([]);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
   const progressTrackRef = useRef<HTMLDivElement | null>(null);
@@ -152,8 +172,93 @@ function ConstructionStory({ onRequestQuote }: { onRequestQuote: () => void }) {
   const blueprintMapRef = useRef<HTMLDivElement | null>(null);
   const handoverRef = useRef<HTMLDivElement | null>(null);
   const storyCopyRef = useRef<HTMLDivElement | null>(null);
+  const storyScrimRef = useRef<HTMLDivElement | null>(null);
+  const storyHudRef = useRef<HTMLDivElement | null>(null);
   const [activeStageIndex, setActiveStageIndex] = useState(0);
   const [headline, setHeadline] = useState(getStoryHeadline(0));
+  const activeStageIndexRef = useRef(0);
+  const headlineRef = useRef(getStoryHeadline(0));
+  const [isMobileVideo, setIsMobileVideo] = useState<boolean | null>(null);
+  const [videoCanPlay, setVideoCanPlay] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
+
+  const videoSrc =
+    isMobileVideo === null
+      ? undefined
+      : isMobileVideo
+        ? "/videos/solida-mobile.mp4"
+        : "/videos/solida-desktop.mp4";
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(max-width: 767px)");
+    const syncViewport = () => setIsMobileVideo(mediaQuery.matches);
+    syncViewport();
+    mediaQuery.addEventListener("change", syncViewport);
+    return () => mediaQuery.removeEventListener("change", syncViewport);
+  }, []);
+
+  useEffect(() => {
+    if (videoFailed || !videoSrc) return;
+    const video = videoRef.current;
+    if (!video) return;
+
+    videoReadyRef.current = false;
+    lastSeekedFrameRef.current = -1;
+    setVideoCanPlay(false);
+
+    const markMetadataReady = () => {
+      if (!Number.isFinite(video.duration) || video.duration <= 0) return;
+      videoReadyRef.current = true;
+      const section = sectionRef.current;
+      if (!section) return;
+
+      const bounds = section.getBoundingClientRect();
+      const scrollRange = Math.max(1, bounds.height - window.innerHeight);
+      const progress = Math.min(1, Math.max(0, -bounds.top / scrollRange));
+      const maxTime = Math.max(0, video.duration - 0.05);
+      const initialTime =
+        progress >= 0.82
+          ? maxTime
+          : Math.min(maxTime, Math.max(0, (progress / 0.82) * video.duration));
+      displayedTimeRef.current = initialTime;
+      const frameTime = Math.min(maxTime, Math.round(initialTime * 24) / 24);
+      if (!video.seeking && frameTime !== lastSeekedFrameRef.current) {
+        video.currentTime = frameTime;
+        lastSeekedFrameRef.current = frameTime;
+      }
+    };
+
+    const markLoadedData = () => {
+      setVideoCanPlay(true);
+    };
+
+    const markCanPlay = () => {
+      setVideoCanPlay(true);
+      onVideoReady();
+    };
+
+    video.addEventListener("loadedmetadata", markMetadataReady);
+    video.addEventListener("loadeddata", markLoadedData);
+    video.addEventListener("canplay", markCanPlay);
+    if (typeof video.load === "function") {
+      video.load();
+    }
+    if (video.readyState >= 1) {
+      markMetadataReady();
+    }
+    if (video.readyState >= 2) {
+      markLoadedData();
+    }
+    if (video.readyState >= 3) {
+      markCanPlay();
+    }
+
+    return () => {
+      video.removeEventListener("loadedmetadata", markMetadataReady);
+      video.removeEventListener("loadeddata", markLoadedData);
+      video.removeEventListener("canplay", markCanPlay);
+    };
+  }, [videoSrc, videoFailed, onVideoReady]);
 
   useEffect(() => {
     const blueprint = blueprintRef.current;
@@ -164,9 +269,11 @@ function ConstructionStory({ onRequestQuote }: { onRequestQuote: () => void }) {
       blueprint.style.strokeDashoffset = `${blueprintLength}`;
     }
 
-    let animationFrame = 0;
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let fallbackFrame = 0;
+
     const updateStory = () => {
-      animationFrame = 0;
+      fallbackFrame = 0;
       const section = sectionRef.current;
       if (!section) return;
 
@@ -177,37 +284,61 @@ function ConstructionStory({ onRequestQuote }: { onRequestQuote: () => void }) {
       const stageIndex = Math.max(0, STORY_STAGES.indexOf(stage));
       const nextHeadline = getStoryHeadline(progress);
 
-      if (stageIndex !== activeStageIndex) setActiveStageIndex(stageIndex);
-      if (nextHeadline !== headline) setHeadline(nextHeadline);
+      if (stageIndex !== activeStageIndexRef.current) {
+        activeStageIndexRef.current = stageIndex;
+        setActiveStageIndex(stageIndex);
+      }
+      if (nextHeadline !== headlineRef.current) {
+        headlineRef.current = nextHeadline;
+        setHeadline(nextHeadline);
+      }
 
-      stageImageRefs.current.forEach((image, index) => {
-        if (!image) return;
-        const storyStage = STORY_STAGES[index];
-        if (!storyStage) return;
-        image.style.opacity = `${progressForStage(progress, storyStage, index)}`;
+      const handoverProgress = Math.min(1, Math.max(0, (progress - 0.82) / 0.18));
 
-        if (index === STORY_STAGES.length - 1) {
-          const handoverProgress = Math.min(
-            1,
-            Math.max(0, (progress - storyStage.start) / (storyStage.end - storyStage.start)),
-          );
-          const isMobile = window.innerWidth < 768;
-          const isTablet = window.innerWidth >= 768 && window.innerWidth < 1024;
-          const targetWidthDelta = isMobile ? 10 : isTablet ? 53 : 51;
-          const targetHeightDelta = isMobile ? 64 : isTablet ? 40 : 34;
-          const targetLeft = isMobile ? 5 : 5;
-          const targetTop = isMobile ? 10 : isTablet ? 15 : 13;
+      if (!videoFailed) {
+        const video = videoRef.current;
+        if (video && videoReadyRef.current && Number.isFinite(video.duration) && video.duration > 0) {
+          const maxTime = Math.max(0, video.duration - 0.05);
+          const targetTime =
+            progress >= 0.82
+              ? maxTime
+              : Math.min(maxTime, Math.max(0, (progress / 0.82) * video.duration));
 
-          image.style.width = `${100 - handoverProgress * targetWidthDelta}vw`;
-          image.style.height = `${100 - handoverProgress * targetHeightDelta}vh`;
-          image.style.left = `${handoverProgress * targetLeft}vw`;
-          image.style.top = `${handoverProgress * targetTop}vh`;
-          image.style.borderRadius = `${handoverProgress * 6}px`;
-          image.style.borderWidth = `${handoverProgress}px`;
-        } else {
-          image.style.transform = `scale(${1.06 - progress * 0.035})`;
+          if (prefersReducedMotion) {
+            displayedTimeRef.current = targetTime;
+          } else if (Math.abs(targetTime - displayedTimeRef.current) < 0.008) {
+            displayedTimeRef.current = targetTime;
+          } else {
+            displayedTimeRef.current += (targetTime - displayedTimeRef.current) * 0.085;
+          }
+
+          const frameTime = Math.min(maxTime, Math.round(displayedTimeRef.current * 24) / 24);
+          if (!video.seeking && frameTime !== lastSeekedFrameRef.current) {
+            video.currentTime = frameTime;
+            lastSeekedFrameRef.current = frameTime;
+          }
         }
-      });
+        if (videoStageRef.current) {
+          applyHandoverFrame(videoStageRef.current, handoverProgress);
+        }
+      } else {
+        stageImageRefs.current.forEach((image, index) => {
+          if (!image) return;
+          const storyStage = STORY_STAGES[index];
+          if (!storyStage) return;
+          image.style.opacity = `${progressForStage(progress, storyStage, index)}`;
+
+          if (index === STORY_STAGES.length - 1) {
+            const stageHandoverProgress = Math.min(
+              1,
+              Math.max(0, (progress - storyStage.start) / (storyStage.end - storyStage.start)),
+            );
+            applyHandoverFrame(image, stageHandoverProgress);
+          } else {
+            image.style.transform = `scale(${1.06 - progress * 0.035})`;
+          }
+        });
+      }
 
       if (progressBarRef.current) {
         progressBarRef.current.style.transform = `scaleX(${progress})`;
@@ -226,7 +357,6 @@ function ConstructionStory({ onRequestQuote }: { onRequestQuote: () => void }) {
         blueprintMapRef.current.style.pointerEvents = blueprintOpacity > 0.05 ? "auto" : "none";
       }
 
-      const handoverProgress = Math.min(1, Math.max(0, (progress - 0.82) / 0.18));
       const handoverOpacity = Math.min(1, Math.max(0, (handoverProgress - 0.12) / 0.88));
       if (handoverRef.current) {
         handoverRef.current.style.opacity = `${handoverOpacity}`;
@@ -237,51 +367,85 @@ function ConstructionStory({ onRequestQuote }: { onRequestQuote: () => void }) {
         const copyOpacity = 1 - Math.min(1, Math.max(0, (progress - 0.79) / 0.04));
         storyCopyRef.current.style.opacity = `${copyOpacity}`;
       }
+      if (storyScrimRef.current) {
+        const scrimOpacity = 1 - Math.min(1, Math.max(0, (progress - 0.82) / 0.1));
+        storyScrimRef.current.style.opacity = `${scrimOpacity}`;
+      }
+      if (storyHudRef.current) {
+        const hudOpacity = 1 - Math.min(1, Math.max(0, (progress - 0.88) / 0.08));
+        storyHudRef.current.style.opacity = `${hudOpacity}`;
+        storyHudRef.current.style.pointerEvents = hudOpacity > 0.05 ? "auto" : "none";
+      }
     };
 
-    const requestUpdate = () => {
-      if (animationFrame === 0) animationFrame = window.requestAnimationFrame(updateStory);
+    tickRef.current = updateStory;
+    updateStory();
+
+    const requestFallbackUpdate = () => {
+      if (fallbackFrame === 0) fallbackFrame = window.requestAnimationFrame(updateStory);
     };
 
-    window.addEventListener("scroll", requestUpdate, { passive: true });
-    window.addEventListener("resize", requestUpdate, { passive: true });
-    requestUpdate();
+    if (prefersReducedMotion) {
+      window.addEventListener("scroll", requestFallbackUpdate, { passive: true });
+    }
+    window.addEventListener("resize", requestFallbackUpdate, { passive: true });
 
     return () => {
-      window.removeEventListener("scroll", requestUpdate);
-      window.removeEventListener("resize", requestUpdate);
-      if (animationFrame !== 0) window.cancelAnimationFrame(animationFrame);
+      tickRef.current = null;
+      window.removeEventListener("scroll", requestFallbackUpdate);
+      window.removeEventListener("resize", requestFallbackUpdate);
+      if (fallbackFrame !== 0) window.cancelAnimationFrame(fallbackFrame);
     };
-  }, [activeStageIndex, headline]);
+  }, [tickRef, videoFailed]);
 
   const activeStage = STORY_STAGES[activeStageIndex];
 
   return (
     <section id="build" className="construction-story" ref={sectionRef} aria-label="The build">
       <div className="story-viewport">
-        <div className="story-images" aria-hidden="true">
-          {STORY_STAGES.map((stage, index) => (
-            <div
-              key={stage.key}
-              className={`story-image${index === STORY_STAGES.length - 1 ? " story-image-final" : ""}`}
-              ref={(element) => {
-                stageImageRefs.current[index] = element;
+        {videoFailed ? (
+          <div className="story-images" aria-hidden="true">
+            {STORY_STAGES.map((stage, index) => (
+              <div
+                key={stage.key}
+                className={`story-image${index === STORY_STAGES.length - 1 ? " story-image-final" : ""}`}
+                ref={(element) => {
+                  stageImageRefs.current[index] = element;
+                }}
+                style={{ opacity: index === 0 ? 1 : 0 }}
+              >
+                <img
+                  src={stage.image}
+                  alt=""
+                  width={1536}
+                  height={1024}
+                  loading={index === 0 ? "eager" : "lazy"}
+                  fetchPriority={index === 0 ? "high" : "auto"}
+                  decoding="async"
+                />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="story-video-stage" ref={videoStageRef} aria-hidden="true">
+            <video
+              ref={videoRef}
+              className="story-video"
+              src={videoSrc}
+              width={1440}
+              height={810}
+              style={{ opacity: videoCanPlay ? 1 : 0 }}
+              muted
+              playsInline
+              preload="auto"
+              onError={() => {
+                setVideoFailed(true);
+                onVideoReady();
               }}
-              style={{ opacity: index === 0 ? 1 : 0 }}
-            >
-              <img
-                src={stage.image}
-                alt=""
-                width={1536}
-                height={1024}
-                loading={index === 0 ? "eager" : "lazy"}
-                fetchPriority={index === 0 ? "high" : "auto"}
-                decoding="async"
-              />
-            </div>
-          ))}
-        </div>
-        <div className="story-scrim" aria-hidden="true" />
+            />
+          </div>
+        )}
+        <div className="story-scrim" ref={storyScrimRef} aria-hidden="true" />
         <div className="story-copy" ref={storyCopyRef}>
           <p className="eyebrow story-eyebrow">
             <span className="eyebrow-mark" aria-hidden="true" />
@@ -291,18 +455,18 @@ function ConstructionStory({ onRequestQuote }: { onRequestQuote: () => void }) {
             {headline}
           </h1>
           <p className="story-caption">
-            One team, one clear line of responsibility — from the first footing to the final key.
+            Private coastal residences engineered from raw bedrock to final handover.
           </p>
         </div>
         <div className="handover-copy" ref={handoverRef}>
           <p className="eyebrow">05 / HANDOVER</p>
-          <h2>Welcome home</h2>
-          <p>A place made for the life you imagined.</p>
+          <h2>Welcome Home</h2>
+          <p>Completed limestone residence, ready for occupation.</p>
           <Button className="quote-pill" onClick={onRequestQuote}>
-            Start your project <ArrowUpRight aria-hidden="true" />
+            Start a commission <ArrowUpRight aria-hidden="true" />
           </Button>
         </div>
-        <div className="story-hud" aria-label="Construction progress">
+        <div className="story-hud" ref={storyHudRef} aria-label="Construction progress">
           <div className="story-progress-track" ref={progressTrackRef} role="progressbar" aria-label="Build progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0}>
             <div className="story-progress-fill" ref={progressBarRef} />
           </div>
@@ -331,50 +495,250 @@ function ConstructionStory({ onRequestQuote }: { onRequestQuote: () => void }) {
   );
 }
 
-function ServicesCarousel({ onRequestQuote }: { onRequestQuote: (serviceName?: string) => void }) {
+function normalizeCircularOffset(index: number, currentOffset: number, total: number): number {
+  let d = (((index - currentOffset) % total) + total) % total;
+  if (d > total / 2) d -= total;
+  return d;
+}
+
+function ServicesCarousel({
+  onRequestQuote,
+  onDrawerOpenChange,
+}: {
+  onRequestQuote: (serviceName?: string) => void;
+  onDrawerOpenChange?: (open: boolean) => void;
+}) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [selectedService, setSelectedService] = useState<(typeof SERVICES)[number] | null>(null);
-  const pointerStartX = useRef<number | null>(null);
-  const didDrag = useRef(false);
 
-  const moveBy = (direction: number) => {
-    setActiveIndex((index) => (index + direction + SERVICES.length) % SERVICES.length);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const slideRefs = useRef<Array<HTMLElement | null>>([]);
+  const innerRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const hoveredCardIndexRef = useRef<number | null>(null);
+  const currentOffsetRef = useRef(0);
+  const targetOffsetRef = useRef(0);
+  const activeIndexRef = useRef(0);
+
+  const isHoveredRef = useRef(false);
+  const isTransitioningRef = useRef(false);
+  const wheelActiveUntilRef = useRef(0);
+  const wheelSnapPendingRef = useRef(false);
+  const isDraggingRef = useRef(false);
+  const didDragRef = useRef(false);
+  const dragStartXRef = useRef(0);
+  const dragStartOffsetRef = useRef(0);
+  const lastClientXRef = useRef(0);
+  const lastMoveTimeRef = useRef(0);
+  const velocityRef = useRef(0);
+
+  useEffect(() => {
+    onDrawerOpenChange?.(selectedService !== null);
+  }, [selectedService, onDrawerOpenChange]);
+
+  const stepBy = useCallback((direction: number) => {
+    isTransitioningRef.current = true;
+    targetOffsetRef.current = Math.round(targetOffsetRef.current) + direction;
+  }, []);
+
+  const centerOffsetDelta = useCallback((delta: number) => {
+    isTransitioningRef.current = true;
+    targetOffsetRef.current = Math.round(currentOffsetRef.current + delta);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const total = SERVICES.length;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const autoSpeed = 0.14; // cards per second
+    let rafId = 0;
+    let lastTime = performance.now();
+
+    const applyTransforms = () => {
+      const width = window.innerWidth;
+      const isMobile = width < 768;
+      const spacing = isMobile
+        ? Math.max(210, Math.min(270, width * 0.64))
+        : Math.max(300, Math.min(410, width * 0.275));
+      const baseDepth = isMobile ? -95 : -140;
+      const edgeDepthGain = isMobile ? 95 : 140;
+      const maxArcAngle = 24;
+
+      const current = currentOffsetRef.current;
+      const roundedIdx = ((Math.round(current) % total) + total) % total;
+      if (roundedIdx !== activeIndexRef.current) {
+        activeIndexRef.current = roundedIdx;
+        setActiveIndex(roundedIdx);
+      }
+
+      slideRefs.current.forEach((el, index) => {
+        if (!el) return;
+        const d = normalizeCircularOffset(index, current, total);
+        const absD = Math.abs(d);
+        const clampedArc = Math.min(2, absD);
+        const z = baseDepth + Math.pow(clampedArc / 2, 1.35) * edgeDepthGain;
+        const rotateY = d * -maxArcAngle;
+        const xPx = d * spacing;
+
+        let opacity = 1;
+        if (absD > 2.2) {
+          opacity = Math.max(0, 1 - (absD - 2.2) / 0.55);
+        } else if (absD > 1.0) {
+          opacity = 1 - (absD - 1.0) * 0.14;
+        }
+
+        const isVisible = absD <= 2.45;
+        const isInteractive = absD <= 2.15 && opacity >= 0.25;
+        const isCardHovered = hoveredCardIndexRef.current === index && isInteractive;
+        el.style.transform = `translate3d(calc(-50% + ${xPx.toFixed(2)}px), 0, ${z.toFixed(2)}px) rotateY(${rotateY.toFixed(2)}deg)`;
+        el.style.opacity = opacity.toFixed(3);
+        el.style.zIndex = isCardHovered ? "200" : `${Math.round(100 - absD * 10)}`;
+        el.style.pointerEvents = "none";
+        el.setAttribute("aria-hidden", isVisible ? "false" : "true");
+        el.toggleAttribute("inert", !isVisible);
+        el.classList.toggle("is-active", absD < 0.35);
+        el.classList.toggle("is-right", d > 0.35);
+
+        const innerEl = innerRefs.current[index];
+        if (innerEl) {
+          innerEl.style.pointerEvents = isInteractive ? "auto" : "none";
+        }
+      });
+    };
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+      lastTime = now;
+
+      const wheelActive = now < wheelActiveUntilRef.current;
+      if (!wheelActive && wheelSnapPendingRef.current && !isDraggingRef.current) {
+        wheelSnapPendingRef.current = false;
+        isTransitioningRef.current = true;
+        targetOffsetRef.current = Math.round(targetOffsetRef.current);
+      }
+
+      if (
+        !wheelActive &&
+        !wheelSnapPendingRef.current &&
+        !isDraggingRef.current &&
+        !isTransitioningRef.current &&
+        !isHoveredRef.current &&
+        !reducedMotion
+      ) {
+        targetOffsetRef.current += autoSpeed * dt;
+        currentOffsetRef.current += (targetOffsetRef.current - currentOffsetRef.current) * 0.12;
+      } else {
+        const factor = isDraggingRef.current ? 0.34 : wheelActive ? 0.24 : 0.12;
+        const diff = targetOffsetRef.current - currentOffsetRef.current;
+        if (Math.abs(diff) < 0.0015 && !isDraggingRef.current && !wheelActive) {
+          currentOffsetRef.current = targetOffsetRef.current;
+          isTransitioningRef.current = false;
+        } else {
+          currentOffsetRef.current += diff * factor;
+        }
+      }
+
+      applyTransforms();
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    applyTransforms();
+    rafId = window.requestAnimationFrame(tick);
+
+    const stageEl = stageRef.current;
+    const handleWheel = (event: WheelEvent) => {
+      if (Math.abs(event.deltaX) > Math.abs(event.deltaY) && Math.abs(event.deltaX) > 1) {
+        event.preventDefault();
+        event.stopPropagation();
+        isTransitioningRef.current = false;
+        wheelActiveUntilRef.current = performance.now() + 240;
+        wheelSnapPendingRef.current = true;
+        targetOffsetRef.current += event.deltaX * 0.003;
+      }
+    };
+    stageEl?.addEventListener("wheel", handleWheel, { passive: false, capture: true });
+
+    const handleResize = () => applyTransforms();
+    window.addEventListener("resize", handleResize, { passive: true });
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      stageEl?.removeEventListener("wheel", handleWheel, { capture: true });
+      window.removeEventListener("resize", handleResize);
+    };
+  }, []);
+
+  const getDragStepPx = () => {
+    if (typeof window === "undefined") return 340;
+    return window.innerWidth < 768 ? 240 : Math.max(300, Math.min(410, window.innerWidth * 0.275));
+  };
+
+  const handlePointerEnter = () => {
+    isHoveredRef.current = true;
+    if (!isDraggingRef.current && !isTransitioningRef.current) {
+      targetOffsetRef.current = currentOffsetRef.current;
+    }
+  };
+
+  const handlePointerLeave = () => {
+    isHoveredRef.current = false;
+    lastMoveTimeRef.current = performance.now();
   };
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.target instanceof Element && event.target.closest('button, a, [role="button"]')) {
-      pointerStartX.current = null;
-      didDrag.current = false;
       return;
     }
-    pointerStartX.current = event.clientX;
-    didDrag.current = false;
+    isDraggingRef.current = true;
+    isTransitioningRef.current = false;
+    didDragRef.current = false;
+    dragStartXRef.current = event.clientX;
+    dragStartOffsetRef.current = currentOffsetRef.current;
+    targetOffsetRef.current = currentOffsetRef.current;
+    lastClientXRef.current = event.clientX;
+    lastMoveTimeRef.current = performance.now();
+    velocityRef.current = 0;
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    const startX = pointerStartX.current;
-    if (startX === null) return;
-    if (Math.abs(event.clientX - startX) > 8) {
-      didDrag.current = true;
+    if (!isDraggingRef.current) return;
+    const deltaX = event.clientX - dragStartXRef.current;
+    if (Math.abs(deltaX) >= 6) {
+      didDragRef.current = true;
       if (!event.currentTarget.hasPointerCapture(event.pointerId)) {
         event.currentTarget.setPointerCapture(event.pointerId);
       }
     }
+    if (!didDragRef.current) return;
+
+    const now = performance.now();
+    const dt = Math.max(8, now - lastMoveTimeRef.current);
+    const stepPx = getDragStepPx();
+    const dx = event.clientX - lastClientXRef.current;
+    velocityRef.current = -dx / stepPx / (dt / 16.67);
+    lastClientXRef.current = event.clientX;
+    lastMoveTimeRef.current = now;
+
+    targetOffsetRef.current = dragStartOffsetRef.current - deltaX / stepPx;
   };
 
-  const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
-    const startX = pointerStartX.current;
-    const wasDrag = didDrag.current;
-    pointerStartX.current = null;
-    didDrag.current = false;
+  const finishPointerDrag = (event: PointerEvent<HTMLDivElement>) => {
+    if (!isDraggingRef.current) return;
+    isDraggingRef.current = false;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
-    if (startX === null || !wasDrag) return;
-    const distance = event.clientX - startX;
-    if (distance < -44) moveBy(1);
-    if (distance > 44) moveBy(-1);
+    if (didDragRef.current) {
+      const inertia = Math.max(-0.65, Math.min(0.65, velocityRef.current * 2.2));
+      isTransitioningRef.current = true;
+      targetOffsetRef.current = Math.round(targetOffsetRef.current + inertia);
+    }
+    window.setTimeout(() => {
+      didDragRef.current = false;
+    }, 0);
   };
+
+  const activeService = SERVICES[activeIndex] ?? SERVICES[0];
 
   return (
     <>
@@ -382,38 +746,70 @@ function ServicesCarousel({ onRequestQuote }: { onRequestQuote: (serviceName?: s
         <div className="section-heading-wrap">
           <div>
             <p className="eyebrow"><span className="eyebrow-mark" aria-hidden="true" />The work</p>
-            <h2 className="section-heading">Six ways we build</h2>
+            <h2 className="section-heading">Six Ways We Build</h2>
           </div>
           <p className="section-intro">A single standard of care, carried through every scale of work.</p>
         </div>
+
+        <div className="carousel-readout-top" aria-live="polite">
+          <span className="carousel-readout-index">0{activeIndex + 1} / 0{SERVICES.length}</span>
+          <h3 key={activeService?.id} className="carousel-readout-title">
+            {activeService?.name}
+          </h3>
+        </div>
+
         <div
+          ref={stageRef}
           className="service-carousel"
+          tabIndex={0}
+          role="region"
+          aria-roledescription="carousel"
           aria-label="Construction services"
+          onPointerEnter={handlePointerEnter}
+          onPointerLeave={handlePointerLeave}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={() => {
-            pointerStartX.current = null;
-            didDrag.current = false;
+          onPointerUp={finishPointerDrag}
+          onPointerCancel={finishPointerDrag}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowLeft") {
+              event.preventDefault();
+              stepBy(-1);
+            } else if (event.key === "ArrowRight") {
+              event.preventDefault();
+              stepBy(1);
+            }
           }}
         >
-          {SERVICES.map((service, index) => {
-            let offset = index - activeIndex;
-            if (offset > SERVICES.length / 2) offset -= SERVICES.length;
-            if (offset < -SERVICES.length / 2) offset += SERVICES.length;
-            const distance = Math.abs(offset);
-            const visible = distance <= 2;
-
-            return (
-              <article
-                key={service.id}
-                className={`service-slide${offset === 0 ? " is-active" : ""}`}
-                aria-hidden={!visible}
-                inert={!visible}
-                style={{
-                  transform: `translate3d(calc(-50% + ${offset * 38}vw), 0, ${offset === 0 ? 0 : -100}px) rotateY(${offset * -13}deg) scale(${offset === 0 ? 1 : distance === 1 ? 0.86 : 0.7})`,
-                  opacity: offset === 0 ? 1 : distance === 1 ? 0.66 : 0.18,
-                  zIndex: 5 - distance,
+          {SERVICES.map((service, index) => (
+            <article
+              key={service.id}
+              ref={(element) => {
+                slideRefs.current[index] = element;
+              }}
+              className={`service-slide${index === activeIndex ? " is-active" : ""}`}
+            >
+              <div
+                ref={(element) => {
+                  innerRefs.current[index] = element;
+                }}
+                className="service-slide-inner"
+                onPointerEnter={() => {
+                  hoveredCardIndexRef.current = index;
+                }}
+                onPointerLeave={() => {
+                  if (hoveredCardIndexRef.current === index) {
+                    hoveredCardIndexRef.current = null;
+                  }
+                }}
+                onClick={() => {
+                  if (didDragRef.current) return;
+                  const d = normalizeCircularOffset(index, currentOffsetRef.current, SERVICES.length);
+                  if (Math.abs(d) > 0.35) {
+                    centerOffsetDelta(d);
+                  } else {
+                    setSelectedService(service);
+                  }
                 }}
               >
                 <img
@@ -421,34 +817,42 @@ function ServicesCarousel({ onRequestQuote }: { onRequestQuote: (serviceName?: s
                   alt={service.alt}
                   width={1536}
                   height={1024}
-                  loading={index === 0 ? "eager" : "lazy"}
+                  draggable={false}
+                  loading={index <= 2 ? "eager" : "lazy"}
                   decoding="async"
                 />
-                <div className="service-slide-scrim" />
-                <div className="service-slide-meta">
-                  <p className="eyebrow">0{index + 1} / 06</p>
-                  <h3>{service.name}</h3>
-                  <p>{service.summary}</p>
-                  <Button
-                    variant="outline"
-                    className="read-more-button"
-                    onClick={() => setSelectedService(service)}
-                  >
-                    Read more <ArrowUpRight aria-hidden="true" />
-                  </Button>
+                <div className="service-slide-sheen" aria-hidden="true" />
+                <div className="service-slide-hover-overlay" aria-hidden="true">
+                  <div className="service-slide-hover-scrim" />
+                  <span className="service-slide-hover-index">
+                    0{index + 1} / 0{SERVICES.length}
+                  </span>
+                  <div className="service-slide-hover-bottom">
+                    <p className="service-slide-hover-title">{service.name}</p>
+                    <span className="service-slide-hover-cue">
+                      {index === activeIndex ? "VIEW DETAILS ↗" : "CLICK TO CENTER →"}
+                    </span>
+                  </div>
                 </div>
-              </article>
-            );
-          })}
+              </div>
+            </article>
+          ))}
         </div>
+
+        <div className="carousel-readout-bottom">
+          <p key={activeService?.id} className="carousel-readout-summary">
+            {activeService?.summary}
+          </p>
+        </div>
+
         <div className="carousel-controls">
-          <span className="carousel-count"><span>0{activeIndex + 1}</span> / 06</span>
-          <div className="carousel-arrows">
+          <p className="carousel-hint">HOVER TO PAUSE · CLICK OR DRAG</p>
+          <div className="carousel-mobile-arrows">
             <Button
               variant="outline"
               size="icon"
               aria-label="Previous service"
-              onClick={() => moveBy(-1)}
+              onClick={() => stepBy(-1)}
             >
               <ArrowLeft aria-hidden="true" />
             </Button>
@@ -456,12 +860,11 @@ function ServicesCarousel({ onRequestQuote }: { onRequestQuote: (serviceName?: s
               variant="outline"
               size="icon"
               aria-label="Next service"
-              onClick={() => moveBy(1)}
+              onClick={() => stepBy(1)}
             >
               <ArrowRight aria-hidden="true" />
             </Button>
           </div>
-          <span className="carousel-drag-label">DRAG TO EXPLORE</span>
         </div>
       </section>
       <Dialog
@@ -554,10 +957,10 @@ function HeritageSection() {
       />
       <div className="heritage-scrim" aria-hidden="true" />
       <div className="heritage-content">
-        <p className="eyebrow"><span className="eyebrow-mark" aria-hidden="true" />A steady hand, since 1989</p>
-        <h2>Built here.<br />Since 1989</h2>
+        <p className="eyebrow"><span className="eyebrow-mark" aria-hidden="true" />Established 1989</p>
+        <h2>Built Here.<br />Since 1989</h2>
         <p className="heritage-philosophy">
-          Good work begins with listening. Since 1989, we’ve shaped lasting homes through measured design, honest materials, and one steady team from first footing to final handover.
+          Since 1989, SOLIDA has built hillside and coastal residences across northern Italy—combining structural engineering, local limestone and timber, and one dedicated site team from excavation to handover.
         </p>
         <div className="kpi-grid">
           {KPI_ITEMS.map((item, index) => (
@@ -583,12 +986,211 @@ function HeritageSection() {
   );
 }
 
-function ContactFooter({ onRequestQuote }: { onRequestQuote: () => void }) {
+function ConsultationDetails() {
   const phoneLink = CONTACT.phone.replace(/[^+\d]/g, "");
   const emailLink = `mailto:${CONTACT.email}`;
 
   return (
-    <footer id="contact" className="contact-section">
+    <dl className="consultation-details">
+      <div className="consultation-detail-row">
+        <dt className="consultation-detail-key">Location</dt>
+        <dd className="consultation-detail-value">{CONTACT.location}</dd>
+      </div>
+      <div className="consultation-detail-row">
+        <dt className="consultation-detail-key">Email</dt>
+        <dd className="consultation-detail-value">
+          <a href={emailLink}>{CONTACT.email}</a>
+        </dd>
+      </div>
+      <div className="consultation-detail-row">
+        <dt className="consultation-detail-key">Telephone</dt>
+        <dd className="consultation-detail-value">
+          <a href={`tel:${phoneLink}`}>{CONTACT.phone}</a>
+        </dd>
+      </div>
+      <div className="consultation-detail-row">
+        <dt className="consultation-detail-key">Office hours</dt>
+        <dd className="consultation-detail-value">{CONTACT.hours}</dd>
+      </div>
+    </dl>
+  );
+}
+
+function ConsultationForm({
+  idPrefix,
+  initialProjectType,
+  onClose,
+}: {
+  idPrefix: string;
+  initialProjectType?: string;
+  onClose?: () => void;
+}) {
+  const defaultProjectType = SERVICES[0]?.name ?? "New Homes";
+  const [form, setForm] = useState<QuoteFormValues>(() => ({
+    ...EMPTY_QUOTE,
+    projectType: initialProjectType ?? defaultProjectType,
+  }));
+  const [submitted, setSubmitted] = useState(false);
+  const [projectError, setProjectError] = useState(false);
+
+  useEffect(() => {
+    if (initialProjectType) {
+      setForm((current) => ({ ...current, projectType: initialProjectType }));
+      setProjectError(false);
+    }
+  }, [initialProjectType]);
+
+  const chipOptions: string[] =
+    initialProjectType && !CONSULTATION_PROJECT_TYPES.includes(initialProjectType)
+      ? [...CONSULTATION_PROJECT_TYPES, initialProjectType]
+      : [...CONSULTATION_PROJECT_TYPES];
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!form.projectType) {
+      setProjectError(true);
+      return;
+    }
+    setProjectError(false);
+    setSubmitted(true);
+  };
+
+  const handleReset = () => {
+    setSubmitted(false);
+    setProjectError(false);
+    setForm({ ...EMPTY_QUOTE, projectType: initialProjectType ?? defaultProjectType });
+  };
+
+  const emailDraft = `mailto:${CONTACT.email}?subject=${encodeURIComponent(`SOLIDA commission enquiry — ${form.projectType}`)}&body=${encodeURIComponent(
+    `Name: ${form.name}\nEmail: ${form.email}\nProject scope: ${form.projectType}\n\n${form.message}`,
+  )}`;
+
+  if (submitted) {
+    return (
+      <div className="quote-confirmation" aria-live="polite">
+        <span className="confirmation-icon"><Check aria-hidden="true" /></span>
+        <p className="eyebrow">Brief prepared</p>
+        <h3 className="quote-title">Thank You, {form.name}.</h3>
+        <p className="quote-description">
+          Your commission brief is ready. Open your mail client to send it directly to the studio.
+        </p>
+        <div className="confirmation-actions">
+          <Button asChild className="consultation-submit email-draft-button">
+            <a href={emailDraft}>
+              <span>Open email draft</span>
+              <ArrowUpRight aria-hidden="true" />
+            </a>
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            className="confirmation-close"
+            onClick={onClose ?? handleReset}
+          >
+            {onClose ? "Close" : "Edit brief"}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <form className="consultation-form" onSubmit={handleSubmit}>
+      <fieldset className="consultation-chips">
+        <legend className="consultation-label">Project scope</legend>
+        <div className="consultation-chip-grid">
+          {chipOptions.map((option) => {
+            const optionId = `${idPrefix}-scope-${option.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+            const checked = form.projectType === option;
+            return (
+              <div className="consultation-chip-item" key={option}>
+                <input
+                  className="sr-only"
+                  type="radio"
+                  id={optionId}
+                  name={`${idPrefix}-project-type`}
+                  value={option}
+                  checked={checked}
+                  onChange={() => {
+                    setForm((current) => ({ ...current, projectType: option }));
+                    setProjectError(false);
+                  }}
+                />
+                <label
+                  htmlFor={optionId}
+                  className={`consultation-chip${checked ? " is-selected" : ""}`}
+                >
+                  <span className="consultation-chip-mark" aria-hidden="true" />
+                  <span>{option}</span>
+                </label>
+              </div>
+            );
+          })}
+        </div>
+        {projectError && (
+          <p className="field-error" role="alert">
+            Select a project scope to continue.
+          </p>
+        )}
+      </fieldset>
+      <div className="consultation-field-row">
+        <div className="consultation-field">
+          <label htmlFor={`${idPrefix}-name`}>Name</label>
+          <input
+            id={`${idPrefix}-name`}
+            name="name"
+            type="text"
+            autoComplete="name"
+            placeholder="Marco Bellini"
+            value={form.name}
+            onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
+            required
+          />
+        </div>
+        <div className="consultation-field">
+          <label htmlFor={`${idPrefix}-email`}>Email</label>
+          <input
+            id={`${idPrefix}-email`}
+            name="email"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="studio@domain.com"
+            value={form.email}
+            onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))}
+            required
+          />
+        </div>
+      </div>
+      <div className="consultation-field">
+        <label htmlFor={`${idPrefix}-message`}>Site &amp; Brief</label>
+        <textarea
+          id={`${idPrefix}-message`}
+          name="message"
+          rows={3}
+          placeholder="Site location, approximate footprint, and target schedule"
+          value={form.message}
+          onChange={(event) => setForm((current) => ({ ...current, message: event.target.value }))}
+          required
+        />
+      </div>
+      <div className="consultation-actions">
+        <Button type="submit" className="consultation-submit">
+          <span>Request consultation</span>
+          <ArrowUpRight aria-hidden="true" />
+        </Button>
+        <span className="consultation-sla">Response within 24 hours</span>
+      </div>
+    </form>
+  );
+}
+
+function ContactSection() {
+  return (
+    <section id="contact" className="contact-section" aria-label="Inquire">
       <img
         className="contact-image"
         src={STORY_STAGES[4]?.image ?? ""}
@@ -599,26 +1201,72 @@ function ContactFooter({ onRequestQuote }: { onRequestQuote: () => void }) {
         decoding="async"
       />
       <div className="contact-scrim" aria-hidden="true" />
-      <div className="contact-content">
-        <p className="eyebrow"><span className="eyebrow-mark" aria-hidden="true" />Your next chapter</p>
-        <h2>Let&apos;s build yours</h2>
-        <Button className="quote-pill contact-quote" onClick={onRequestQuote}>
-          Request a quote <ArrowUpRight aria-hidden="true" />
-        </Button>
-        <div className="contact-details">
-          <a href={emailLink}>{CONTACT.email}</a>
-          <a href={`tel:${phoneLink}`}>{CONTACT.phone}</a>
-          <p>{CONTACT.location}</p>
+      <div className="consultation-grid">
+        <div className="consultation-info">
+          <div className="consultation-intro">
+            <p className="eyebrow">
+              <span className="eyebrow-mark" aria-hidden="true" />
+              04 / Inquire
+            </p>
+            <h2>Start a Private Commission</h2>
+            <p className="consultation-note">
+              We accept six residential commissions each year across the Aegean and Lake Como. Share your site details to arrange a studio review.
+            </p>
+          </div>
+          <ConsultationDetails />
+        </div>
+        <div className="consultation-panel">
+          <ConsultationForm idPrefix="contact" />
         </div>
       </div>
-      <div className="footer-wordmark" aria-label="SOLIDA">SOLIDA</div>
-      <div className="footer-base">
-        <span>© {new Date().getFullYear()} SOLIDA BUILDERS</span>
-        <div className="legal-links">
-          <a href={`${emailLink}?subject=${encodeURIComponent("Privacy policy enquiry")}`}>Privacy</a>
-          <a href={`${emailLink}?subject=${encodeURIComponent("Terms enquiry")}`}>Terms</a>
+    </section>
+  );
+}
+
+function SiteFooter({ onScrollToTop }: { onScrollToTop: () => void }) {
+  const phoneLink = CONTACT.phone.replace(/[^+\d]/g, "");
+  const emailLink = `mailto:${CONTACT.email}`;
+
+  return (
+    <footer className="site-footer">
+      <div className="footer-upper-grid">
+        <div className="footer-col">
+          <p className="footer-col-label">Studio</p>
+          <p className="footer-summary">
+            Coastal residences engineered in limestone, timber, and architectural concrete since 1989.
+          </p>
+          <p className="footer-coords">{CONTACT.coordinates}</p>
         </div>
-        <a className="back-to-top" href="#top">Back to top <ArrowUpRight aria-hidden="true" /></a>
+        <div className="footer-col">
+          <p className="footer-col-label">Index</p>
+          <nav className="footer-nav" aria-label="Footer navigation">
+            <a href="#build">Process</a>
+            <a href="#services">Capabilities</a>
+            <a href="#studio">Studio</a>
+            <a href="#contact">Inquire</a>
+          </nav>
+        </div>
+        <div className="footer-col">
+          <p className="footer-col-label">Direct Contact</p>
+          <div className="footer-contact-links">
+            <a href={emailLink}>{CONTACT.email}</a>
+            <a href={`tel:${phoneLink}`}>{CONTACT.phone}</a>
+          </div>
+        </div>
+        <div className="footer-col footer-col-top">
+          <p className="footer-col-label">Return</p>
+          <button type="button" className="footer-back-to-top" onClick={onScrollToTop}>
+            <span>Back to Top</span>
+            <ArrowUp aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+      <div className="footer-wordmark" aria-label="SOLIDA.">
+        SOLIDA<span className="wordmark-period">.</span>
+      </div>
+      <div className="footer-credit-bar">
+        <span>© {new Date().getFullYear()} SOLIDA BUILDERS</span>
+        <span>Concept &amp; Engineering — Mehtab Singh</span>
       </div>
     </footer>
   );
@@ -633,150 +1281,32 @@ function QuoteRequestDialog({
   onOpenChange: (open: boolean) => void;
   initialProjectType?: string;
 }) {
-  const [form, setForm] = useState<QuoteFormValues>(EMPTY_QUOTE);
-  const [submitted, setSubmitted] = useState(false);
-  const [projectError, setProjectError] = useState(false);
-
-  useEffect(() => {
-    if (open && initialProjectType) {
-      setForm((current) => ({ ...current, projectType: initialProjectType }));
-      setProjectError(false);
-    }
-  }, [open, initialProjectType]);
-
-  const handleOpenChange = (nextOpen: boolean) => {
-    if (!nextOpen) {
-      setSubmitted(false);
-      setProjectError(false);
-      setForm(EMPTY_QUOTE);
-    }
-    onOpenChange(nextOpen);
-  };
-
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!form.projectType) {
-      setProjectError(true);
-      return;
-    }
-    setProjectError(false);
-    setSubmitted(true);
-  };
-
-  const emailDraft = `mailto:${CONTACT.email}?subject=${encodeURIComponent(`SOLIDA project enquiry — ${form.projectType}`)}&body=${encodeURIComponent(
-    `Name: ${form.name}\nEmail: ${form.email}\nProject type: ${form.projectType}\nBudget range: ${form.budget}\n\n${form.message}`,
-  )}`;
-
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="quote-dialog max-h-[90svh] overflow-y-auto" data-lenis-prevent>
-        {submitted ? (
-          <div className="quote-confirmation" aria-live="polite">
-            <span className="confirmation-icon"><Check aria-hidden="true" /></span>
-            <p className="eyebrow">Project brief ready</p>
-            <DialogTitle className="quote-title">Thank you, {form.name}.</DialogTitle>
-            <DialogDescription className="quote-description">
-              Your details are ready to share with the studio. Open the email draft to send your enquiry.
-            </DialogDescription>
-            <Button asChild className="quote-pill email-draft-button">
-              <a href={emailDraft}>Open email draft <ArrowUpRight aria-hidden="true" /></a>
-            </Button>
-            <Button variant="ghost" className="confirmation-close" onClick={() => handleOpenChange(false)}>
-              Close
-            </Button>
-          </div>
-        ) : (
-          <>
+        <div className="consultation-grid consultation-grid-modal">
+          <div className="consultation-info">
             <DialogHeader className="quote-dialog-header">
-              <p className="eyebrow"><span className="eyebrow-mark" aria-hidden="true" />A good place to begin</p>
-              <DialogTitle className="quote-title">Tell us what you&apos;re building.</DialogTitle>
+              <p className="eyebrow">
+                <span className="eyebrow-mark" aria-hidden="true" />
+                SOLIDA / Studio
+              </p>
+              <DialogTitle className="quote-title">Start a Private Commission</DialogTitle>
               <DialogDescription className="quote-description">
-                A few details are enough for a thoughtful first conversation.
+                Share your site, project scope, and schedule for an initial review with our senior architects and site engineers.
               </DialogDescription>
             </DialogHeader>
-            <form className="quote-form" onSubmit={handleSubmit}>
-              <div className="quote-field-row">
-                <div className="quote-field">
-                  <Label htmlFor="quote-name">Name</Label>
-                  <Input
-                    id="quote-name"
-                    name="name"
-                    autoComplete="name"
-                    placeholder="Your name"
-                    value={form.name}
-                    onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
-                    required
-                  />
-                </div>
-                <div className="quote-field">
-                  <Label htmlFor="quote-email">Email</Label>
-                  <Input
-                    id="quote-email"
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="you@example.com"
-                    value={form.email}
-                    onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))}
-                    required
-                  />
-                </div>
-              </div>
-              <div className="quote-field-row">
-                <div className="quote-field">
-                  <Label htmlFor="quote-project">Project type</Label>
-                  <Select
-                    value={form.projectType}
-                    onValueChange={(value) => {
-                      setForm((current) => ({ ...current, projectType: value }));
-                      setProjectError(false);
-                    }}
-                  >
-                    <SelectTrigger id="quote-project" className="quote-input quote-select-trigger" aria-invalid={projectError}>
-                      <SelectValue placeholder="Choose a service" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {SERVICES.map((service) => (
-                        <SelectItem key={service.id} value={service.name}>{service.name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {projectError && <p className="field-error" role="alert">Choose a project type to continue.</p>}
-                </div>
-                <div className="quote-field">
-                  <Label htmlFor="quote-budget">Budget range</Label>
-                  <Select
-                    value={form.budget}
-                    onValueChange={(value) => setForm((current) => ({ ...current, budget: value }))}
-                  >
-                    <SelectTrigger id="quote-budget" className="quote-input quote-select-trigger">
-                      <SelectValue placeholder="Select a range" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {BUDGET_RANGES.map((range) => (
-                        <SelectItem key={range} value={range}>{range}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-              <div className="quote-field">
-                <Label htmlFor="quote-message">Message</Label>
-                <Textarea
-                  id="quote-message"
-                  name="message"
-                  placeholder="A little about the home, site, or idea…"
-                  value={form.message}
-                  onChange={(event) => setForm((current) => ({ ...current, message: event.target.value }))}
-                  required
-                />
-              </div>
-              <Button type="submit" className="quote-pill quote-submit">
-                Prepare my enquiry <ArrowUpRight aria-hidden="true" />
-              </Button>
-            </form>
-          </>
-        )}
+            <ConsultationDetails />
+          </div>
+          <div className="consultation-panel consultation-panel-modal">
+            <ConsultationForm
+              key={initialProjectType ?? "default"}
+              idPrefix="modal"
+              initialProjectType={initialProjectType}
+              onClose={() => onOpenChange(false)}
+            />
+          </div>
+        </div>
       </DialogContent>
     </Dialog>
   );
@@ -784,26 +1314,130 @@ function QuoteRequestDialog({
 
 export function SolidaShowcase() {
   const [quoteOpen, setQuoteOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [preselectedService, setPreselectedService] = useState<string | undefined>(undefined);
+  const [curtainLifted, setCurtainLifted] = useState(false);
+  const [curtainRemoved, setCurtainRemoved] = useState(false);
+  const storyTickRef = useRef<(() => void) | null>(null);
+  const lenisRef = useRef<Lenis | null>(null);
+  const curtainLiftedRef = useRef(false);
+  const minBeatReadyRef = useRef(false);
+  const heroVideoReadyRef = useRef(false);
 
   const openQuoteModal = (serviceName?: string) => {
     setPreselectedService(serviceName);
     setQuoteOpen(true);
   };
 
+  const handleHeroVideoReady = useCallback(() => {
+    heroVideoReadyRef.current = true;
+    if (minBeatReadyRef.current) {
+      curtainLiftedRef.current = true;
+      setCurtainLifted(true);
+    }
+  }, []);
+
+  const handleScrollToTop = useCallback(() => {
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(0, { duration: 1.4 });
+    } else if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if ("scrollRestoration" in window.history) {
+      window.history.scrollRestoration = "manual";
+    }
+    window.scrollTo(0, 0);
+
+    const minBeatTimer = window.setTimeout(() => {
+      minBeatReadyRef.current = true;
+      if (heroVideoReadyRef.current) {
+        curtainLiftedRef.current = true;
+        setCurtainLifted(true);
+      }
+    }, 900);
+
+    const maxSafetyTimer = window.setTimeout(() => {
+      curtainLiftedRef.current = true;
+      setCurtainLifted(true);
+    }, 2800);
+
+    return () => {
+      window.clearTimeout(minBeatTimer);
+      window.clearTimeout(maxSafetyTimer);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    curtainLiftedRef.current = curtainLifted;
+
+    if (!curtainLifted) {
+      document.documentElement.style.overflow = "hidden";
+      document.body.style.overflow = "hidden";
+      lenisRef.current?.stop();
+      return () => {
+        document.documentElement.style.overflow = "";
+        document.body.style.overflow = "";
+      };
+    }
+
+    document.documentElement.style.overflow = "";
+    document.body.style.overflow = "";
+    window.scrollTo(0, 0);
+    lenisRef.current?.scrollTo(0, { immediate: true });
+    storyTickRef.current?.();
+    lenisRef.current?.start();
+
+    const removeTimer = window.setTimeout(() => {
+      setCurtainRemoved(true);
+    }, 900);
+
+    return () => {
+      window.clearTimeout(removeTimer);
+    };
+  }, [curtainLifted]);
+
+  useEffect(() => {
+    if (typeof document === "undefined" || !curtainLifted) return;
+    if (drawerOpen) {
+      document.documentElement.style.overflow = "hidden";
+      document.body.style.overflow = "hidden";
+      lenisRef.current?.stop();
+      return () => {
+        document.documentElement.style.overflow = "";
+        document.body.style.overflow = "";
+        lenisRef.current?.start();
+      };
+    }
+    document.documentElement.style.overflow = "";
+    document.body.style.overflow = "";
+    lenisRef.current?.start();
+    return undefined;
+  }, [curtainLifted, drawerOpen]);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const lenis = new Lenis({
-      lerp: 0.08,
+      lerp: 0.065,
       smoothWheel: true,
       wheelMultiplier: 0.9,
     });
+    lenisRef.current = lenis;
+    lenis.scrollTo(0, { immediate: true });
+    if (!curtainLiftedRef.current) {
+      lenis.stop();
+    }
 
     let rafId = 0;
     const raf = (time: number) => {
       lenis.raf(time);
+      storyTickRef.current?.();
       rafId = window.requestAnimationFrame(raf);
     };
     rafId = window.requestAnimationFrame(raf);
@@ -826,19 +1460,40 @@ export function SolidaShowcase() {
     return () => {
       document.removeEventListener("click", handleAnchorClick);
       window.cancelAnimationFrame(rafId);
+      lenisRef.current = null;
       lenis.destroy();
     };
   }, []);
 
   return (
     <div id="top" className="solida-site">
-      <SiteHeader onRequestQuote={() => openQuoteModal()} />
+      {!curtainRemoved && (
+        <div
+          className={`entry-curtain${curtainLifted ? " is-lifted" : ""}`}
+          aria-hidden="true"
+        >
+          <div className="entry-curtain-inner">
+            <div className="entry-curtain-wordmark">
+              SOLIDA<span className="wordmark-period">.</span>
+            </div>
+            <div className="entry-curtain-track">
+              <div className={`entry-curtain-bar${curtainLifted ? " is-complete" : ""}`} />
+            </div>
+          </div>
+        </div>
+      )}
+      <SiteHeader />
       <main>
-        <ConstructionStory onRequestQuote={() => openQuoteModal()} />
-        <ServicesCarousel onRequestQuote={openQuoteModal} />
+        <ConstructionStory
+          onRequestQuote={() => openQuoteModal()}
+          tickRef={storyTickRef}
+          onVideoReady={handleHeroVideoReady}
+        />
+        <ServicesCarousel onRequestQuote={openQuoteModal} onDrawerOpenChange={setDrawerOpen} />
         <HeritageSection />
-        <ContactFooter onRequestQuote={() => openQuoteModal()} />
+        <ContactSection />
       </main>
+      <SiteFooter onScrollToTop={handleScrollToTop} />
       <QuoteRequestDialog
         open={quoteOpen}
         onOpenChange={(nextOpen) => {
