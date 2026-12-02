@@ -543,7 +543,7 @@
 .handover-copy {
   position: absolute;
   z-index: 4;
-  top: 28%;
+  top: 35%;
   left: 59vw;
   width: min(480px, 35vw);
   color: var(--foreground);
@@ -706,7 +706,7 @@
 
 .services-section {
   position: relative;
-  padding: 134px 0 96px;
+  padding: clamp(56px, 5.5vw, 80px) 0 clamp(68px, 7vw, 88px);
   overflow: hidden;
   background: var(--background);
 }
@@ -1090,8 +1090,8 @@
 
 .heritage-section {
   position: relative;
-  min-height: 800px;
-  padding: 150px max(7.5vw, calc((100vw - 1420px) / 2)) 128px;
+  min-height: clamp(620px, 74svh, 760px);
+  padding: clamp(88px, 10vw, 124px) max(7.5vw, calc((100vw - 1420px) / 2)) clamp(88px, 10vw, 112px);
   overflow: hidden;
   isolation: isolate;
   background: var(--secondary);
@@ -1198,7 +1198,7 @@
 
 .contact-section {
   position: relative;
-  padding: 124px 7.5vw 112px;
+  padding: clamp(72px, 8vw, 104px) 7.5vw clamp(72px, 8vw, 96px);
   overflow: hidden;
   isolation: isolate;
   border-top: 1px solid var(--border);
@@ -1836,7 +1836,7 @@
 
 @media (max-width: 1023px) {
   .handover-copy {
-    top: 28%;
+    top: 33%;
     left: 56vw;
     width: 39vw;
   }
@@ -1913,12 +1913,16 @@
 
 @media (max-width: 767px) {
   .handover-copy {
-    top: 49vh;
+    top: 61%;
     right: 32px;
     bottom: auto;
     left: 24px;
     width: auto;
-    padding: 0.4rem 0 0;
+    padding: 0;
+  }
+
+  .services-section {
+    padding: 40px 0 52px;
   }
 
   .carousel-hint {
@@ -1999,10 +2003,6 @@
     padding: 0 1rem;
   }
 
-  .services-section {
-    padding: 96px 0 74px;
-  }
-
   .section-heading-wrap {
     width: calc(100% - 48px);
     align-items: flex-start;
@@ -2031,7 +2031,7 @@
   }
 
   .carousel-readout-top {
-    margin-top: 2rem;
+    margin-top: 1.5rem;
   }
 
   .carousel-readout-summary {
@@ -2043,8 +2043,8 @@
   }
 
   .heritage-section {
-    min-height: 850px;
-    padding: 104px 24px 96px;
+    min-height: auto;
+    padding: 64px 24px 80px;
   }
 
   .heritage-image {
@@ -2080,12 +2080,12 @@
 
   .heritage-edition {
     right: 24px;
-    bottom: 30px;
+    bottom: 28px;
     letter-spacing: 0.08em;
   }
 
   .contact-section {
-    padding: 74px 20px 64px;
+    padding: 56px 20px 48px;
   }
 
   .consultation-panel {

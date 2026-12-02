@@ -139,6 +139,13 @@ export const CONTACT = {
   hours: "Mon – Fri, 09:00 – 18:30 CET",
 } as const;
 
+export function withBase(path: string): string {
+  const base = import.meta.env.BASE_URL || "/";
+  const normalizedBase = base.endsWith("/") ? base : `${base}/`;
+  const cleanPath = path.replace(/^\/+/, "");
+  return `${normalizedBase}${cleanPath}`;
+}
+
 export function clampProgress(progress: number): number {
   return Math.min(1, Math.max(0, progress));
 }

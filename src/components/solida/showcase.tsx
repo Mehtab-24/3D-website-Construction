@@ -37,6 +37,7 @@ import {
   SERVICES,
   STORY_STAGES,
   type StoryStage,
+  withBase,
 } from "./content";
 
 const NAV_ITEMS = [
@@ -136,14 +137,14 @@ function applyHandoverFrame(element: HTMLElement, handoverProgress: number) {
   const isMobile = window.innerWidth < 768;
   const isTablet = window.innerWidth >= 768 && window.innerWidth < 1024;
   const targetWidthDelta = isMobile ? 10 : isTablet ? 53 : 51;
-  const targetHeightDelta = isMobile ? 64 : isTablet ? 40 : 34;
+  const targetHeightDelta = isMobile ? 54 : isTablet ? 28 : 26;
   const targetLeft = 5;
-  const targetTop = isMobile ? 10 : isTablet ? 15 : 13;
+  const targetTop = isMobile ? 12 : 13;
 
-  element.style.width = `${100 - handoverProgress * targetWidthDelta}vw`;
-  element.style.height = `${100 - handoverProgress * targetHeightDelta}vh`;
-  element.style.left = `${handoverProgress * targetLeft}vw`;
-  element.style.top = `${handoverProgress * targetTop}vh`;
+  element.style.width = `${100 - handoverProgress * targetWidthDelta}%`;
+  element.style.height = `${100 - handoverProgress * targetHeightDelta}%`;
+  element.style.left = `${handoverProgress * targetLeft}%`;
+  element.style.top = `${handoverProgress * targetTop}%`;
   element.style.borderRadius = `${handoverProgress * 6}px`;
   element.style.borderWidth = `${handoverProgress}px`;
 }
@@ -186,8 +187,8 @@ function ConstructionStory({
     isMobileVideo === null
       ? undefined
       : isMobileVideo
-        ? "/videos/solida-mobile.mp4"
-        : "/videos/solida-desktop.mp4";
+        ? withBase("/videos/solida-mobile.mp4")
+        : withBase("/videos/solida-desktop.mp4");
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(max-width: 767px)");
