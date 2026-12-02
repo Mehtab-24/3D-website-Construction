@@ -1838,7 +1838,7 @@
   .handover-copy {
     top: 33%;
     left: 56vw;
-    width: 39vw;
+    width: 36vw;
   }
 }
 
@@ -1913,8 +1913,8 @@
 
 @media (max-width: 767px) {
   .handover-copy {
-    top: 61%;
-    right: 32px;
+    top: 60%;
+    right: 40px;
     bottom: auto;
     left: 24px;
     width: auto;

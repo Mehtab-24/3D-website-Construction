@@ -136,8 +136,8 @@ function applyHandoverFrame(element: HTMLElement, handoverProgress: number) {
 
   const isMobile = window.innerWidth < 768;
   const isTablet = window.innerWidth >= 768 && window.innerWidth < 1024;
-  const targetWidthDelta = isMobile ? 10 : isTablet ? 53 : 51;
-  const targetHeightDelta = isMobile ? 54 : isTablet ? 28 : 26;
+  const targetWidthDelta = isMobile ? 14 : isTablet ? 53 : 51;
+  const targetHeightDelta = isMobile ? 56 : isTablet ? 28 : 26;
   const targetLeft = 5;
   const targetTop = isMobile ? 12 : 13;
 
