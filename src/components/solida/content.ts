@@ -22,7 +22,7 @@ export const STORY_STAGES: StoryStage[] = [
     label: "Foundations",
     start: 0,
     end: 0.12,
-    headline: "Architecture Built to Outlast.",
+    headline: "Anchored in Coastal Bedrock",
     image: foundationImage,
     alt: "A new villa foundation laid beside the Mediterranean coast",
   },
@@ -31,7 +31,7 @@ export const STORY_STAGES: StoryStage[] = [
     label: "Structure",
     start: 0.12,
     end: 0.34,
-    headline: "Brick by Brick, Floor by Floor",
+    headline: "Cast Concrete & Dressed Stone",
     image: structureImage,
     alt: "The concrete and limestone structure of a villa taking shape",
   },
@@ -40,7 +40,7 @@ export const STORY_STAGES: StoryStage[] = [
     label: "Roof & Finish",
     start: 0.34,
     end: 0.54,
-    headline: "Built to the Last Detail",
+    headline: "Quarry Stone & Flush Glazing",
     image: facadeImage,
     alt: "A finished limestone villa with expansive glass doors",
   },
@@ -49,7 +49,7 @@ export const STORY_STAGES: StoryStage[] = [
     label: "Lighting & Landscape",
     start: 0.54,
     end: 0.82,
-    headline: "Designed for the Golden Hour",
+    headline: "Courtyard Light & Stone Terraces",
     image: interiorImage,
     alt: "Sunlight filling a quiet, finished villa interior",
   },
@@ -58,7 +58,7 @@ export const STORY_STAGES: StoryStage[] = [
     label: "Handover",
     start: 0.82,
     end: 1,
-    headline: "Welcome Home",
+    headline: "Handover Complete",
     image: handoverImage,
     alt: "A completed villa glowing at twilight beside its reflecting pool",
   },
@@ -69,7 +69,7 @@ export const SERVICES = [
     id: "new-homes",
     name: "New Homes",
     image: facadeImage,
-    alt: "Limestone exterior of a newly built modern home",
+    alt: "Limestone exterior of a newly built coastal residence",
     summary: "Private residences shaped around topography, daylight, and daily use.",
     detail:
       "From excavation through handover, one site team directs structural engineering, stonework, and interior fit-out on a single fixed schedule.",
@@ -77,8 +77,8 @@ export const SERVICES = [
   {
     id: "renovation",
     name: "Renovation",
-    image: interiorImage,
-    alt: "A renovated home opening onto a sunlit garden",
+    image: handoverImage,
+    alt: "Dry-stone and steel-framed home opened to coastal twilight",
     summary: "Measured alterations for existing stone and concrete homes.",
     detail:
       "We retain sound structure, open closed floorplans to daylight, and renew building systems without erasing the character of the house.",
@@ -96,7 +96,7 @@ export const SERVICES = [
     id: "turnkey-interiors",
     name: "Turnkey Interiors",
     image: interiorImage,
-    alt: "Warm minimal interior with a limestone floor and large windows",
+    alt: "Minimal interior with honed limestone floors and wide terrace glazing",
     summary: "Architectural finishes, lighting, and millwork delivered ready to inhabit.",
     detail:
       "Stone floors, lime plaster, custom cabinetry, and lighting circuits are procured, installed, and tested by one accountable team.",
@@ -125,7 +125,7 @@ export const CONSULTATION_PROJECT_TYPES = SERVICES.map((service) => service.name
 
 export const KPI_ITEMS = [
   { target: 340, suffix: "+", label: "Completed residences" },
-  { target: 35, suffix: "", label: "Years of practice" },
+  { target: 37, suffix: "", label: "Years in practice" },
   { target: 98, suffix: "%", label: "On-time handover" },
 ] as const;
 
@@ -133,10 +133,10 @@ export const BUILD_DURATION_DAYS = 310;
 
 export const CONTACT = {
   email: "studio@solida-build.com",
-  phone: "+30 210 000 0000",
-  location: "Paros & Lake Como",
+  phone: "+30 2284 024 810",
+  location: "Paros & Aegean Islands",
   coordinates: "37.08° N, 25.15° E",
-  hours: "Mon – Fri, 09:00 – 18:30 CET",
+  hours: "Mon – Fri, 09:00 – 18:30 EET",
 } as const;
 
 export function withBase(path: string): string {
@@ -161,7 +161,7 @@ export function getStoryStage(progress: number): StoryStage {
       label: "Foundations",
       start: 0,
       end: 1,
-      headline: "Architecture Built to Outlast.",
+      headline: "Anchored in Coastal Bedrock",
       image: foundationImage,
       alt: "A new villa foundation laid beside the Mediterranean coast",
     }

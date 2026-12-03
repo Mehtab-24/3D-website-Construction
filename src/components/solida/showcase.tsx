@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent, type RefObject } from "react";
 import Lenis from "lenis";
 import {
-  ArrowDownRight,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
   ArrowUpRight,
   Check,
+  Copy,
   Menu,
 } from "lucide-react";
 
@@ -114,7 +114,7 @@ function SiteHeader() {
                   <a href="#contact">Inquire</a>
                 </SheetClose>
               </nav>
-              <p className="mobile-menu-note">Built here. Since 1989.</p>
+              <p className="mobile-menu-note">{CONTACT.location}</p>
             </SheetContent>
           </Sheet>
         </div>
@@ -134,19 +134,32 @@ function applyHandoverFrame(element: HTMLElement, handoverProgress: number) {
     return;
   }
 
+  // Finish shrinking the frame before the handover copy appears so text never crosses the frame edge.
+  const frameProgress = Math.min(1, handoverProgress / 0.65);
   const isMobile = window.innerWidth < 768;
-  const isTablet = window.innerWidth >= 768 && window.innerWidth < 1024;
-  const targetWidthDelta = isMobile ? 14 : isTablet ? 53 : 51;
-  const targetHeightDelta = isMobile ? 56 : isTablet ? 28 : 26;
-  const targetLeft = 5;
-  const targetTop = isMobile ? 12 : 13;
 
-  element.style.width = `${100 - handoverProgress * targetWidthDelta}%`;
-  element.style.height = `${100 - handoverProgress * targetHeightDelta}%`;
-  element.style.left = `${handoverProgress * targetLeft}%`;
-  element.style.top = `${handoverProgress * targetTop}%`;
-  element.style.borderRadius = `${handoverProgress * 6}px`;
-  element.style.borderWidth = `${handoverProgress}px`;
+  if (isMobile) {
+    const headerClearancePx = window.innerWidth <= 700 ? 84 : 90;
+    element.style.width = `${100 - frameProgress * 10}%`;
+    element.style.height = `${100 - frameProgress * 64}%`;
+    element.style.left = `${frameProgress * 5}%`;
+    element.style.top = `${frameProgress * headerClearancePx}px`;
+    element.style.borderRadius = `${frameProgress * 4}px`;
+    element.style.borderWidth = `${frameProgress}px`;
+    return;
+  }
+
+  const headerClearancePct = Math.max(14, (108 / Math.max(540, window.innerHeight)) * 100);
+  const targetWidthDelta = 53;
+  const targetHeightDelta = Math.min(34, headerClearancePct + 12);
+  const targetLeft = 5;
+
+  element.style.width = `${100 - frameProgress * targetWidthDelta}%`;
+  element.style.height = `${100 - frameProgress * targetHeightDelta}%`;
+  element.style.left = `${frameProgress * targetLeft}%`;
+  element.style.top = `${frameProgress * headerClearancePct}%`;
+  element.style.borderRadius = `${frameProgress * 4}px`;
+  element.style.borderWidth = `${frameProgress}px`;
 }
 
 function ConstructionStory({
@@ -175,6 +188,7 @@ function ConstructionStory({
   const storyCopyRef = useRef<HTMLDivElement | null>(null);
   const storyScrimRef = useRef<HTMLDivElement | null>(null);
   const storyHudRef = useRef<HTMLDivElement | null>(null);
+  const storyIndexRef = useRef<HTMLDivElement | null>(null);
   const [activeStageIndex, setActiveStageIndex] = useState(0);
   const [headline, setHeadline] = useState(getStoryHeadline(0));
   const activeStageIndexRef = useRef(0);
@@ -358,7 +372,7 @@ function ConstructionStory({
         blueprintMapRef.current.style.pointerEvents = blueprintOpacity > 0.05 ? "auto" : "none";
       }
 
-      const handoverOpacity = Math.min(1, Math.max(0, (handoverProgress - 0.12) / 0.88));
+      const handoverOpacity = Math.min(1, Math.max(0, (handoverProgress - 0.62) / 0.34));
       if (handoverRef.current) {
         handoverRef.current.style.opacity = `${handoverOpacity}`;
         handoverRef.current.style.transform = `translateY(${(1 - handoverOpacity) * 18}px)`;
@@ -373,9 +387,13 @@ function ConstructionStory({
         storyScrimRef.current.style.opacity = `${scrimOpacity}`;
       }
       if (storyHudRef.current) {
-        const hudOpacity = 1 - Math.min(1, Math.max(0, (progress - 0.88) / 0.08));
+        const hudOpacity = 1 - Math.min(1, Math.max(0, (progress - 0.82) / 0.08));
         storyHudRef.current.style.opacity = `${hudOpacity}`;
         storyHudRef.current.style.pointerEvents = hudOpacity > 0.05 ? "auto" : "none";
+      }
+      if (storyIndexRef.current) {
+        const indexOpacity = 1 - Math.min(1, Math.max(0, (progress - 0.78) / 0.08));
+        storyIndexRef.current.style.opacity = `${indexOpacity}`;
       }
     };
 
@@ -448,23 +466,26 @@ function ConstructionStory({
         )}
         <div className="story-scrim" ref={storyScrimRef} aria-hidden="true" />
         <div className="story-copy" ref={storyCopyRef}>
-          <p className="eyebrow story-eyebrow">
-            <span className="eyebrow-mark" aria-hidden="true" />
-            A considered way to build
+          <p className="story-stage-tag">
+            <span className="story-stage-tag-index">0{activeStageIndex + 1} / 05</span>
+            <span>{activeStage?.label ?? "Foundations"}</span>
           </p>
           <h1 className="story-headline" key={headline}>
             {headline}
           </h1>
           <p className="story-caption">
-            Private coastal residences engineered from raw bedrock to final handover.
+            Private coastal residences built in limestone, timber, and architectural concrete.
           </p>
         </div>
         <div className="handover-copy" ref={handoverRef}>
-          <p className="eyebrow">05 / HANDOVER</p>
-          <h2>Welcome Home</h2>
-          <p>Completed limestone residence, ready for occupation.</p>
+          <p className="story-stage-tag">
+            <span className="story-stage-tag-index">05 / 05</span>
+            <span>Handover</span>
+          </p>
+          <h2>Handover Complete</h2>
+          <p>Commissioned limestone residence, handed over on a single fixed schedule.</p>
           <Button className="quote-pill" onClick={onRequestQuote}>
-            Start a commission <ArrowUpRight aria-hidden="true" />
+            Request a Consultation <ArrowUpRight aria-hidden="true" />
           </Button>
         </div>
         <div className="story-hud" ref={storyHudRef} aria-label="Construction progress">
@@ -488,9 +509,9 @@ function ConstructionStory({
               d="M8 8h56v17h26V8h42v22h-16v22h16v26H82V60H58v16H8V53h15V31H8zM23 31h41v22H23zm41-6h26v29H64zm26 29h26V30h26M8 53h50m24 7v16m44-24H90"
             />
           </svg>
-          <span className="blueprint-scale">N  37°46&apos;49.6&quot;</span>
+          <span className="blueprint-scale">{CONTACT.coordinates}</span>
         </div>
-        <div className="story-index" aria-hidden="true">A HOUSE / IN FIVE ACTS</div>
+        <div className="story-index" ref={storyIndexRef} aria-hidden="true">A HOUSE / IN FIVE ACTS</div>
       </div>
     </section>
   );
@@ -745,11 +766,8 @@ function ServicesCarousel({
     <>
       <section id="services" className="services-section">
         <div className="section-heading-wrap">
-          <div>
-            <p className="eyebrow"><span className="eyebrow-mark" aria-hidden="true" />The work</p>
-            <h2 className="section-heading">Six Ways We Build</h2>
-          </div>
-          <p className="section-intro">A single standard of care, carried through every scale of work.</p>
+          <h2 className="section-heading">Six Building Disciplines</h2>
+          <p className="section-intro">Every trade works under one site engineer from excavation to commissioning.</p>
         </div>
 
         <div className="carousel-readout-top" aria-live="polite">
@@ -779,6 +797,9 @@ function ServicesCarousel({
             } else if (event.key === "ArrowRight") {
               event.preventDefault();
               stepBy(1);
+            } else if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              setSelectedService(SERVICES[activeIndexRef.current] ?? null);
             }
           }}
         >
@@ -835,6 +856,11 @@ function ServicesCarousel({
                     </span>
                   </div>
                 </div>
+                {index === activeIndex && (
+                  <span className="service-slide-touch-cue" aria-hidden="true">
+                    Tap for details ↗
+                  </span>
+                )}
               </div>
             </article>
           ))}
@@ -847,7 +873,7 @@ function ServicesCarousel({
         </div>
 
         <div className="carousel-controls">
-          <p className="carousel-hint">HOVER TO PAUSE · CLICK OR DRAG</p>
+          <p className="carousel-hint">HOVER TO PAUSE · CLICK OR DRAG · ENTER FOR DETAILS</p>
           <div className="carousel-mobile-arrows">
             <Button
               variant="outline"
@@ -880,7 +906,9 @@ function ServicesCarousel({
               <img src={selectedService.image} alt={selectedService.alt} width={1536} height={1024} />
             </div>
             <DialogHeader className="service-drawer-header">
-              <p className="eyebrow">SOLIDA / {String(SERVICES.indexOf(selectedService) + 1).padStart(2, "0")}</p>
+              <p className="service-drawer-index">
+                {String(SERVICES.indexOf(selectedService) + 1).padStart(2, "0")} / 0{SERVICES.length}
+              </p>
               <DialogTitle className="service-drawer-title">{selectedService.name}</DialogTitle>
               <DialogDescription className="service-drawer-summary">{selectedService.summary}</DialogDescription>
             </DialogHeader>
@@ -893,7 +921,7 @@ function ServicesCarousel({
                 onRequestQuote(serviceName);
               }}
             >
-              Request a quote for this service <ArrowUpRight aria-hidden="true" />
+              Request a Consultation <ArrowUpRight aria-hidden="true" />
             </Button>
           </DialogContent>
         )}
@@ -907,9 +935,10 @@ function HeritageSection() {
 
   useEffect(() => {
     const counters = counterRefs.current.filter((counter) => counter !== null);
-    if (!("IntersectionObserver" in window)) {
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!("IntersectionObserver" in window) || prefersReducedMotion) {
       counters.forEach((counter) => {
-        counter.textContent = `${counter.dataset.target ?? "0"}`;
+        counter.textContent = `${counter.dataset["target"] ?? "0"}`;
       });
       return;
     }
@@ -928,8 +957,9 @@ function HeritageSection() {
           const progress = Math.min(1, (time - startedAt) / 1250);
           const easedProgress = 1 - Math.pow(1 - progress, 3);
           counters.forEach((counter) => {
-            const target = Number(counter.dataset.target ?? "0");
-            counter.textContent = `${Math.floor(target * easedProgress)}`;
+            const target = Number(counter.dataset["target"] ?? "0");
+            const value = progress >= 1 ? target : Math.round(target * easedProgress);
+            counter.textContent = `${value}`;
           });
           if (progress < 1) frames.push(window.requestAnimationFrame(animate));
         };
@@ -958,10 +988,9 @@ function HeritageSection() {
       />
       <div className="heritage-scrim" aria-hidden="true" />
       <div className="heritage-content">
-        <p className="eyebrow"><span className="eyebrow-mark" aria-hidden="true" />Established 1989</p>
-        <h2>Built Here.<br />Since 1989</h2>
+        <h2>Built Here<br />Since 1989</h2>
         <p className="heritage-philosophy">
-          Since 1989, SOLIDA has built hillside and coastal residences across northern Italy—combining structural engineering, local limestone and timber, and one dedicated site team from excavation to handover.
+          SOLIDA builds hillside and coastal residences across Paros and the Aegean islands—uniting structural engineering, local limestone, and dedicated site crews from excavation to commissioning.
         </p>
         <div className="kpi-grid">
           {KPI_ITEMS.map((item, index) => (
@@ -982,7 +1011,7 @@ function HeritageSection() {
           ))}
         </div>
       </div>
-      <p className="heritage-edition">EST. 1989 <span>—</span> RESIDENTIAL CONSTRUCTION</p>
+      <p className="heritage-edition">PAROS &amp; AEGEAN ISLANDS <span>—</span> RESIDENTIAL ARCHITECTURE &amp; BUILD</p>
     </section>
   );
 }
@@ -1033,6 +1062,7 @@ function ConsultationForm({
   }));
   const [submitted, setSubmitted] = useState(false);
   const [projectError, setProjectError] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (initialProjectType) {
@@ -1059,21 +1089,30 @@ function ConsultationForm({
   const handleReset = () => {
     setSubmitted(false);
     setProjectError(false);
+    setCopied(false);
     setForm({ ...EMPTY_QUOTE, projectType: initialProjectType ?? defaultProjectType });
   };
 
-  const emailDraft = `mailto:${CONTACT.email}?subject=${encodeURIComponent(`SOLIDA commission enquiry — ${form.projectType}`)}&body=${encodeURIComponent(
-    `Name: ${form.name}\nEmail: ${form.email}\nProject scope: ${form.projectType}\n\n${form.message}`,
-  )}`;
+  const briefText = `Name: ${form.name}\nEmail: ${form.email}\nProject scope: ${form.projectType}\n\n${form.message}`;
+  const emailDraft = `mailto:${CONTACT.email}?subject=${encodeURIComponent(`SOLIDA consultation request — ${form.projectType}`)}&body=${encodeURIComponent(briefText)}`;
+
+  const handleCopyBrief = async () => {
+    try {
+      await navigator.clipboard.writeText(briefText);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2400);
+    } catch {
+      setCopied(false);
+    }
+  };
 
   if (submitted) {
     return (
       <div className="quote-confirmation" aria-live="polite">
         <span className="confirmation-icon"><Check aria-hidden="true" /></span>
-        <p className="eyebrow">Brief prepared</p>
         <h3 className="quote-title">Thank You, {form.name}.</h3>
         <p className="quote-description">
-          Your commission brief is ready. Open your mail client to send it directly to the studio.
+          Your project brief is ready. Open your mail client or copy the text below to send it to {CONTACT.email}.
         </p>
         <div className="confirmation-actions">
           <Button asChild className="consultation-submit email-draft-button">
@@ -1081,6 +1120,15 @@ function ConsultationForm({
               <span>Open email draft</span>
               <ArrowUpRight aria-hidden="true" />
             </a>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="confirmation-copy"
+            onClick={handleCopyBrief}
+          >
+            {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+            <span>{copied ? "Brief copied" : "Copy project brief"}</span>
           </Button>
           <Button
             type="button"
@@ -1142,7 +1190,7 @@ function ConsultationForm({
             name="name"
             type="text"
             autoComplete="name"
-            placeholder="Marco Bellini"
+            placeholder="Eleni Papadakis"
             value={form.name}
             onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
             required
@@ -1159,7 +1207,7 @@ function ConsultationForm({
             autoCorrect="off"
             autoCapitalize="none"
             spellCheck={false}
-            placeholder="studio@domain.com"
+            placeholder="name@example.com"
             value={form.email}
             onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))}
             required
@@ -1172,7 +1220,7 @@ function ConsultationForm({
           id={`${idPrefix}-message`}
           name="message"
           rows={3}
-          placeholder="Site location, approximate footprint, and target schedule"
+          placeholder="Island or plot location, approximate footprint, and target schedule"
           value={form.message}
           onChange={(event) => setForm((current) => ({ ...current, message: event.target.value }))}
           required
@@ -1180,10 +1228,10 @@ function ConsultationForm({
       </div>
       <div className="consultation-actions">
         <Button type="submit" className="consultation-submit">
-          <span>Request consultation</span>
+          <span>Request a Consultation</span>
           <ArrowUpRight aria-hidden="true" />
         </Button>
-        <span className="consultation-sla">Response within 24 hours</span>
+        <span className="consultation-sla">Response within one business day</span>
       </div>
     </form>
   );
@@ -1205,13 +1253,9 @@ function ContactSection() {
       <div className="consultation-grid">
         <div className="consultation-info">
           <div className="consultation-intro">
-            <p className="eyebrow">
-              <span className="eyebrow-mark" aria-hidden="true" />
-              04 / Inquire
-            </p>
-            <h2>Start a Private Commission</h2>
+            <h2>Request a Consultation</h2>
             <p className="consultation-note">
-              We accept six residential commissions each year across the Aegean and Lake Como. Share your site details to arrange a studio review.
+              Our site teams take on six residential builds each year across Paros and the Aegean islands. Share your plot details to arrange a studio review.
             </p>
           </div>
           <ConsultationDetails />
@@ -1234,7 +1278,7 @@ function SiteFooter({ onScrollToTop }: { onScrollToTop: () => void }) {
         <div className="footer-col">
           <p className="footer-col-label">Studio</p>
           <p className="footer-summary">
-            Coastal residences engineered in limestone, timber, and architectural concrete since 1989.
+            Coastal residences engineered in limestone, timber, and architectural concrete across the Cyclades.
           </p>
           <p className="footer-coords">{CONTACT.coordinates}</p>
         </div>
@@ -1288,13 +1332,9 @@ function QuoteRequestDialog({
         <div className="consultation-grid consultation-grid-modal">
           <div className="consultation-info">
             <DialogHeader className="quote-dialog-header">
-              <p className="eyebrow">
-                <span className="eyebrow-mark" aria-hidden="true" />
-                SOLIDA / Studio
-              </p>
-              <DialogTitle className="quote-title">Start a Private Commission</DialogTitle>
+              <DialogTitle className="quote-title">Request a Consultation</DialogTitle>
               <DialogDescription className="quote-description">
-                Share your site, project scope, and schedule for an initial review with our senior architects and site engineers.
+                Share your plot location, project scope, and target schedule for an initial review with our architects and site engineers.
               </DialogDescription>
             </DialogHeader>
             <ConsultationDetails />

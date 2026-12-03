@@ -24,8 +24,12 @@ dist-ssr/
 !.env.example
 
 # Local agent & editor directories
+.agent/
+.agents/
 .claude/
 .cursor/
+PRODUCT.md
+DESIGN.md
 .vscode/*
 !.vscode/extensions.json
 .idea/

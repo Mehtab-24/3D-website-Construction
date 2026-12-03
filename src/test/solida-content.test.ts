@@ -13,7 +13,7 @@ describe("SOLIDA construction story", () => {
   it("starts with Foundations at 0%", () => {
     const stage = getStoryStage(0);
     expect(stage.label).toBe("Foundations");
-    expect(stage.headline).toBe("Architecture Built to Outlast.");
+    expect(stage.headline).toBe("Anchored in Coastal Bedrock");
   });
 
   it("moves into Structure at exactly 12%", () => {
@@ -30,8 +30,8 @@ describe("SOLIDA construction story", () => {
     expect(getStoryStage(0.539).label).toBe("Roof & Finish");
     const stage = getStoryStage(0.54);
     expect(stage.label).toBe("Lighting & Landscape");
-    expect(stage.headline).toBe("Designed for the Golden Hour");
-    expect(getStoryHeadline(0.75)).toBe("Designed for the Golden Hour");
+    expect(stage.headline).toBe("Courtyard Light & Stone Terraces");
+    expect(getStoryHeadline(0.75)).toBe("Courtyard Light & Stone Terraces");
   });
 
   it("moves into Handover at exactly 82%", () => {
@@ -48,7 +48,7 @@ describe("SOLIDA construction story", () => {
     expect(getBuildDay(1)).toBe(310);
   });
 
-  it("includes the six requested services", () => {
+  it("includes the six requested services with distinct imagery", () => {
     expect(SERVICES.map((service) => service.name)).toEqual([
       "New Homes",
       "Renovation",
@@ -57,12 +57,14 @@ describe("SOLIDA construction story", () => {
       "Kitchens & Joinery",
       "Pools & Gardens",
     ]);
+    const uniqueImages = new Set(SERVICES.map((service) => service.image));
+    expect(uniqueImages.size).toBe(SERVICES.length);
   });
 
-  it("keeps the requested heritage figures", () => {
+  it("keeps the updated heritage figures", () => {
     expect(KPI_ITEMS.map((item) => [item.target, item.suffix])).toEqual([
       [340, "+"],
-      [35, ""],
+      [37, ""],
       [98, "%"],
     ]);
   });
