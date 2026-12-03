@@ -619,7 +619,6 @@ function ServicesCarousel({
         el.setAttribute("aria-hidden", isVisible ? "false" : "true");
         el.toggleAttribute("inert", !isVisible);
         el.classList.toggle("is-active", absD < 0.35);
-        el.classList.toggle("is-right", d > 0.35);
 
         const innerEl = innerRefs.current[index];
         if (innerEl) {
@@ -844,22 +843,22 @@ function ServicesCarousel({
                   decoding="async"
                 />
                 <div className="service-slide-sheen" aria-hidden="true" />
-                <div className="service-slide-hover-overlay" aria-hidden="true">
-                  <div className="service-slide-hover-scrim" />
-                  <span className="service-slide-hover-index">
-                    0{index + 1} / 0{SERVICES.length}
-                  </span>
-                  <div className="service-slide-hover-bottom">
-                    <p className="service-slide-hover-title">{service.name}</p>
-                    <span className="service-slide-hover-cue">
-                      {index === activeIndex ? "VIEW DETAILS ↗" : "CLICK TO CENTER →"}
-                    </span>
-                  </div>
-                </div>
                 {index === activeIndex && (
-                  <span className="service-slide-touch-cue" aria-hidden="true">
-                    Tap for details ↗
-                  </span>
+                  <>
+                    <div className="service-slide-hover-overlay" aria-hidden="true">
+                      <div className="service-slide-hover-scrim" />
+                      <span className="service-slide-hover-index">
+                        0{index + 1} / 0{SERVICES.length}
+                      </span>
+                      <div className="service-slide-hover-bottom">
+                        <p className="service-slide-hover-title">{service.name}</p>
+                        <span className="service-slide-hover-cue">VIEW DETAILS ↗</span>
+                      </div>
+                    </div>
+                    <span className="service-slide-touch-cue" aria-hidden="true">
+                      Tap for details ↗
+                    </span>
+                  </>
                 )}
               </div>
             </article>
